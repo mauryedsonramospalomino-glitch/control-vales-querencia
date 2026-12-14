@@ -241,7 +241,7 @@ body:not(.foto) .solofoto{display:none!important}
 
 <section class="view" id="v-hist">
   <div class="card">
-    <div class="tbar"><div><h3 style="margin:0">Semanas registradas</h3><small style="color:var(--mut)">Haz clic en una semana para verla en el panel</small></div><div style="display:flex;gap:10px"><button class="btn" id="bHist">Exportar historial</button><button class="btn" id="bVaciar">Vaciar datos</button></div></div>
+    <div class="tbar"><div><h3 style="margin:0">Semanas registradas</h3><small style="color:var(--mut)">Haz clic en una semana para verla en el panel</small></div><div style="display:flex;gap:10px"><button class="btn" id="bResp">Descargar respaldo</button><label class="btn" id="lImp">Importar respaldo<input type="file" id="impResp" accept=".json,application/json" hidden></label><button class="btn" id="bHist">Exportar historial</button><button class="btn" id="bVaciar">Vaciar datos</button></div></div>
     <div class="tw"><table class="t" id="tH"></table></div>
   </div>
 </section>
@@ -450,7 +450,7 @@ let vista='panel';
 const TIT={panel:['Panel de la semana','Resumen de vales atendidos y lo que falta completar'],reporte:['Reporte para el cliente','Mismo formato del reporte de consumo que se envía a Importaciones Hiraoka'],consumos:['Consumos','Cada vale registrado, con su número y código CP'],trab:['Trabajadores','Maestro de trabajadores: completa aquí los DNI que faltan'],hist:['Historial','Todas las semanas cargadas en este equipo'],contab:['Contabilidad','Liquidación mensual con IGV, facturas, cobranza y cierre de mes']};
 function ir(v){vista=v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  $('titulo').textContent=TIT[v][0];$('sub').textContent=TIT[v][1];render();window.scrollTo({top:0})}
+  try{if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}catch(e){}$('titulo').textContent=TIT[v][0];$('sub').textContent=TIT[v][1];render();window.scrollTo({top:0})}
 function render(){
   $('demo').classList.toggle('on',!!S.demo);
   $('wLbl').textContent='Semana '+rangoTxt(S.semana);
@@ -807,6 +807,22 @@ $('fPer').onchange=()=>{$('fImp').value='';render()};
 $('bGenF').onclick=()=>genFactura(perFact()).catch(e=>toast('Error al generar la factura: '+e.message));
 $('bFacW').onclick=()=>{$('fPer').value='sem';genFactura(perFact()).catch(e=>toast('Error al generar la factura: '+e.message))};
 
+/* ---------- respaldo ---------- */
+const RK=['rows','dni','cliente','precio','regimen','incIgv','facturas','cierres','decl','renta','ruc','razon','rucCli'];
+$('bResp').onclick=()=>{const o={app:'querencia-vales',version:1,fecha:new Date().toISOString()};RK.forEach(k=>o[k]=S[k]);
+  bajar(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}),`RESPALDO LA QUERENCIA ${ymd(new Date())}.json`).then(ok=>ok&&toast('Respaldo descargado: guárdalo o envíalo a otra computadora.'))};
+let impPend=null;
+$('impResp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let o;try{o=JSON.parse(await f.text())}catch(x){toast('Ese archivo no es un respaldo válido.');return}
+  if(!o||o.app!=='querencia-vales'||!Array.isArray(o.rows)){toast('Ese archivo no es un respaldo de La Querencia.');return}
+  if(DB){toast('En la versión compartida los datos ya se sincronizan solos.');return}
+  impPend=o;$('lImp').firstChild.textContent=`¿Reemplazar con ${o.rows.length} vales? Pulsa aquí`;setTimeout(()=>{impPend=null;$('lImp').firstChild.textContent='Importar respaldo'},6000);
+  toast('Pulsa de nuevo el botón para confirmar: se reemplazan los datos de este equipo.')};
+$('lImp').addEventListener('click',e=>{if(!impPend)return;e.preventDefault();const o=impPend;impPend=null;
+  RK.forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});S.demo=false;semanaElegida=false;S.semana=lunes((S.rows.map(r=>r.Fecha).sort().pop())||ymd(new Date()));
+  $('lImp').firstChild.textContent='Importar respaldo';save();render();toast(`Respaldo importado: ${S.rows.length} vales.`)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(TIT[v]&&v!==vista)ir(v)});
+
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
   const nb=e.target.closest('#nav button');if(nb){ir(nb.dataset.v);return}
@@ -837,7 +853,7 @@ addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').classList.remove('o
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').classList.remove('on');const fs=[...e.dataTransfer.files];const im=fs.filter(f=>/^image\//.test(f.type)),ot=fs.filter(f=>!/^image\//.test(f.type));if(im.length)encolar(im,null);if(ot.length)importar(ot)});
 $('logoSide').src=LOGO;
-load();render();conectar();
+load();{const v=location.hash.slice(1);if(TIT[v]&&v!=='panel')ir(v);else render()}conectar();
 }
 
 </script>
