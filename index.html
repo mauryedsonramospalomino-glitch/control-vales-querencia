@@ -215,7 +215,7 @@ table.t tr.rev td{background:#fffaf0}
 <section class="view" id="v-reporte">
   <div class="rep-tools">
     <label>Cliente<input id="cliente" style="width:240px"></label>
-    <label>Valor de venta por vale (S/, sin IGV)<input id="precio" type="number" step="0.5" min="0" style="width:120px"></label>
+    <label>Precio del menú por vale (S/, incluye IGV)<input id="precio" type="number" step="0.5" min="0" style="width:120px"></label>
     <span style="flex:1"></span>
     <button class="btn pri" id="bFacW">Generar factura</button>
     <button class="btn gold" id="bXls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Descargar Excel</button>
@@ -326,7 +326,7 @@ const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','
 const mes3=['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'];
 const DIR='Restaurante - Av. EL BOSQUE  Mz A Lt 40 S.J.L.';
 
-let S={rows:[],dni:{},cliente:'IMPORTACIONES HIRAOKA',precio:11,semana:'',demo:false,regimen:'mype',incIgv:false,facturas:[],cierres:{},decl:{},renta:'rmt',ruc:'',razon:'RESTAURANTE LA QUERENCIA',rucCli:''};
+let S={rows:[],dni:{},cliente:'IMPORTACIONES HIRAOKA',precio:11,semana:'',demo:false,regimen:'mype',incIgv:true,igvV:2,facturas:[],cierres:{},decl:{},renta:'rmt',ruc:'',razon:'RESTAURANTE LA QUERENCIA',rucCli:''};
 let DB=null,DL=null,PUB=false,semanaElegida=false,SAMPLE=null,ASSETS=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -342,7 +342,7 @@ let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on'
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(PUB?{semana:S.semana}:S))}catch(e){}}
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){if(d.semana){S.semana=d.semana;semanaElegida=true}if(!PUB)S={...S,...d}}}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){if(d.semana){S.semana=d.semana;semanaElegida=true}if(!PUB){S={...S,...d};if(d.igvV!==2){S.incIgv=true;S.igvV=2}}}}catch(e){}
   if(!S.semana){const f=S.rows.map(r=>r.Fecha).sort().pop();S.semana=lunes(f||ymd(new Date()))}
 }
 /* datos compartidos (página publicada) */
@@ -828,7 +828,7 @@ $('bGenF').onclick=()=>genFactura(perFact()).catch(e=>toast('Error al generar la
 $('bFacW').onclick=()=>{$('fPer').value='sem';genFactura(perFact()).catch(e=>toast('Error al generar la factura: '+e.message))};
 
 /* ---------- respaldo ---------- */
-const RK=['rows','dni','cliente','precio','regimen','incIgv','facturas','cierres','decl','renta','ruc','razon','rucCli'];
+const RK=['rows','dni','cliente','precio','regimen','incIgv','igvV','facturas','cierres','decl','renta','ruc','razon','rucCli'];
 $('bResp').onclick=async()=>{const o={app:'querencia-vales',version:1,fecha:new Date().toISOString()};RK.forEach(k=>o[k]=S[k]);
   o.fotos={};for(const r of S.rows)if(r.Foto&&r.Foto.startsWith('loc:')&&!o.fotos[r.Foto]){try{const b=await FDB.get(r.Foto);if(b)o.fotos[r.Foto]=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})}catch(e){}}
   bajar(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}),`RESPALDO LA QUERENCIA ${ymd(new Date())}.json`).then(ok=>ok&&toast('Respaldo descargado: guárdalo o envíalo a otra computadora.'))};
