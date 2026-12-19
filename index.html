@@ -184,7 +184,7 @@ table.t tr.rev td{background:#fffaf0}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .mst{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
 .mst.n{background:var(--okbg);color:var(--ok)}.mst.u{background:#eaf1fb;color:#1f4f8a}.mst.w{background:var(--warnbg);color:#6b3e00}.mst.r{background:var(--badbg);color:var(--bad)}
-.mact{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}
+.mact{display:flex;gap:10px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap}
 .think{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:14px}
 .spin{width:18px;height:18px;border:3px solid #eadfcf;border-top-color:var(--brown);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -192,7 +192,7 @@ table.t tr.rev td{background:#fffaf0}
 .fbtn:hover{background:#f3ede4}
 .thumb{width:34px;height:34px;object-fit:cover;border-radius:7px;cursor:zoom-in;border:1px solid var(--line);display:block}
 #lb{position:fixed;inset:0;background:#000d;display:none;place-items:center;z-index:80;cursor:zoom-out}#lb.on{display:grid}#lb img{max-width:94vw;max-height:92vh;border-radius:8px}
-body:not(.foto) .solofoto{display:none!important}
+
 @media(max-width:760px){.mbox{grid-template-columns:1fr}.mimg{border-radius:18px 18px 0 0;min-height:200px}}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.alerts{grid-template-columns:1fr}}
 @media(max-width:820px){.kpi .v{font-size:24px}.kpi{padding:14px}.kpis{gap:10px}.app{grid-template-columns:1fr}aside{position:static;height:auto}nav{grid-auto-flow:column;overflow-x:auto}.sidefoot,.brand small{display:none}main{padding:0 16px 40px}.paper{padding:18px}}
@@ -288,7 +288,7 @@ body:not(.foto) .solofoto{display:none!important}
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTit">
   <div class="mbox">
-    <div class="mimg"><img id="mFoto" alt="Foto del vale"></div>
+    <div class="mimg" style="position:relative"><button type="button" id="mGirar" class="btn" style="position:absolute;top:10px;left:10px;z-index:2;height:34px;padding:0 12px;font-size:13px">↻ Girar</button><img id="mFoto" alt="Foto del vale" style="transition:transform .2s"><span id="mSinFoto" hidden style="color:#cbb;font-size:14px;padding:20px;text-align:center">Este vale no tiene foto.<br>Puedes agregarla con “+ Foto” en Consumos.</span></div>
     <div class="mform">
       <h3 id="mTit">Vale leído de la foto</h3>
       <div id="mThink" class="think"><span class="spin"></span><span>Claude está leyendo el vale…</span></div>
@@ -298,7 +298,7 @@ body:not(.foto) .solofoto{display:none!important}
         <div class="mrow" style="margin-top:10px"><label>Código CP<input id="fCP" maxlength="6" style="text-transform:uppercase"></label><label>DNI<input id="fDni" inputmode="numeric" maxlength="12" placeholder="Si lo sabes"></label></div>
         <label style="margin-top:10px">Trabajador (apellidos y nombres)<input id="fTrab" style="text-transform:uppercase"></label>
         <label style="margin-top:10px">Observación<textarea id="fObs" placeholder="Opcional"></textarea></label>
-        <div class="mact"><button class="btn" id="mCancel">Descartar</button><button class="btn gold" id="mOk">Guardar vale</button></div>
+        <div class="mact"><button class="btn" id="mCancel">Descartar</button><button class="btn" id="mLater" title="Guarda la foto ahora y completa los datos después desde Consumos → Por revisar">Completar después</button><button class="btn gold" id="mOk">Guardar vale</button></div>
       </div>
     </div>
   </div>
@@ -499,7 +499,7 @@ let fC='all';
 function consumos(rows){const q=keyQ($('qC').value);
   const l=rows.filter(r=>(fC==='all'||isRev(r))&&(!q||keyQ(r.Trabajador+r.CP+r.Vale).includes(q))).sort((a,b)=>a.Fecha.localeCompare(b.Fecha)||a.Trabajador.localeCompare(b.Trabajador));
   $('tC').innerHTML=`<thead><tr><th>Fecha</th><th>N° vale</th><th>CP</th><th>Trabajador</th><th>DNI</th><th class="r">Cant.</th><th class="r">Importe</th><th>Observación</th><th class="solofoto">Foto</th><th></th></tr></thead><tbody>`+
-  (l.length?l.map(r=>{const i=S.rows.indexOf(r),d=dniFila(r);return `<tr class="${isRev(r)?'rev':''}"><td class="num">${dmy(r.Fecha)}</td><td class="mono">${esc(r.Vale)}</td><td class="mono">${esc(r.CP)}</td><td>${esc(r.Trabajador)}</td><td class="mono">${d?esc(d):'<span class="pill w">Falta</span>'}</td><td class="r num">${r.Cantidad}</td><td class="r num">${soles(r.Cantidad*S.precio)}</td><td>${isRev(r)?'<span class="pill w">Revisar</span> ':''}${esc(r.Observacion.replace(/^REVISAR:\s*/i,''))}</td><td class="solofoto">${r.Foto?`<img class="thumb" src="/_blob/${encodeURIComponent(r.Foto)}" data-lb="${encodeURIComponent(r.Foto)}" alt="Foto del vale ${esc(r.Vale)}">`:`<button class="fbtn" data-ft="${i}">${isRev(r)?'Resolver con foto':'+ Foto'}</button>`}</td><td><button class="x" data-del="${i}" title="Eliminar vale">✕</button></td></tr>`}).join(''):'<tr><td colspan="10" class="empty">No hay vales que coincidan.</td></tr>')+'</tbody>';
+  (l.length?l.map(r=>{const i=S.rows.indexOf(r),d=dniFila(r);return `<tr class="${isRev(r)?'rev':''}"><td class="num">${dmy(r.Fecha)}</td><td class="mono">${esc(r.Vale)}</td><td class="mono">${esc(r.CP)}</td><td>${esc(r.Trabajador)}</td><td class="mono">${d?esc(d):'<span class="pill w">Falta</span>'}</td><td class="r num">${r.Cantidad}</td><td class="r num">${soles(r.Cantidad*S.precio)}</td><td>${isRev(r)?'<span class="pill w">Revisar</span> ':''}${esc(r.Observacion.replace(/^REVISAR:\s*/i,''))}</td><td class="solofoto">${r.Foto?`<img class="thumb" data-fid="${esc(r.Foto)}" data-lb="${encodeURIComponent(r.Foto)}" alt="Foto del vale ${esc(r.Vale)}">`:`<button class="fbtn" data-ft="${i}">${isRev(r)?'Resolver con foto':'+ Foto'}</button>`}</td><td style="white-space:nowrap"><button class="fbtn" data-ed="${i}" title="Editar los datos del vale">Editar</button> <button class="x" data-del="${i}" title="Eliminar vale">✕</button></td></tr>`}).join(''):'<tr><td colspan="10" class="empty">No hay vales que coincidan.</td></tr>')+'</tbody>';fillThumbs();
 }
 function todosTrab(){const m=new Map();
   for(const cp of Object.keys(MASTER))m.set(cp,{cp,full:'',v:0,vs:0});
@@ -588,12 +588,28 @@ Lee exactamente:
 Responde SOLO con un objeto JSON, así: {"vale":"31049","fecha":"2026-12-06","cp":"L02059","nombre":"YOVERA YOVERA ISMAEL JAVIER","importe":11,"dudas":""}
 Si un dato no se lee con seguridad, déjalo vacío y explica en "dudas". No inventes nada. Si la imagen no es un vale, responde {"error":"no es un vale"}.`;
 let cola=[],actual=null;
-function abrirModal(f){const m=$('modal');$('mFoto').src=URL.createObjectURL(f);$('mThink').hidden=false;$('mBody').hidden=true;$('mTit').textContent='Leyendo el vale…';m.classList.add('on')}
-function cerrarModal(){$('modal').classList.remove('on');const u=$('mFoto').src;if(u.startsWith('blob:'))URL.revokeObjectURL(u);actual=null;setTimeout(siguiente,50)}
+/* fotos guardadas en este equipo (IndexedDB) */
+const FDB={p:null,open(){return this.p||(this.p=new Promise((ok,ko)=>{const q=indexedDB.open('querencia_fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)}))},
+  async put(k,b){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(b,k);t.oncomplete=()=>ok();t.onerror=()=>ko(t.error)})},
+  async get(k){const d=await this.open();return new Promise((ok,ko)=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})}};
+const URLS={};
+async function fotoURL(id){if(!id)return'';if(!id.startsWith('loc:'))return'/_blob/'+encodeURIComponent(id);if(URLS[id])return URLS[id];try{const b=await FDB.get(id);return b?(URLS[id]=URL.createObjectURL(b)):''}catch(e){return''}}
+function fillThumbs(){document.querySelectorAll('img[data-fid]').forEach(im=>{const id=im.dataset.fid;fotoURL(id).then(u=>{if(im.dataset.fid===id){if(u)im.src=u;else im.alt='Sin foto'}})})}
+async function achicar(f){const bm=await createImageBitmap(f);const k=Math.min(1,1400/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise((ok,ko)=>c.toBlob(b=>b?ok(b):ko(new Error('foto')),'image/jpeg',.72))}
+const PEND_TXT='REVISAR: completar datos con la foto';
+function editarVale(i){const r=S.rows[i];if(!r)return;if(cerrado(r.Fecha)){toast('Ese mes está cerrado: reábrelo en Contabilidad para cambiarlo.');return}
+  actual={file:null,obj:i,dudas:''};const im=$('mFoto');im.dataset.keep='1';im.removeAttribute('src');im.hidden=!r.Foto;$('mSinFoto').hidden=!!r.Foto;
+  if(r.Foto)fotoURL(r.Foto).then(u=>{if(u)im.src=u;else{im.hidden=true;$('mSinFoto').hidden=false}});
+  $('fVale').value=r.Vale||'';$('fFecha').value=r.Fecha||'';$('fCP').value=r.CP||'';$('fTrab').value=r.Trabajador==='POR COMPLETAR'?'':r.Trabajador;$('fDni').value=dniFila(r)||'';
+  $('fObs').value=(r.Observacion||'').replace(PEND_TXT,'').replace(/^\s*·\s*/,'').trim();
+  $('mTit').textContent='Editar vale';$('mThink').hidden=true;$('mBody').hidden=false;$('modal').classList.add('on');estadoModal();$('fVale').focus()}
+function abrirModal(f){const m=$('modal');delete $('mFoto').dataset.keep;$('mFoto').hidden=false;$('mSinFoto').hidden=true;$('mFoto').src=URL.createObjectURL(f);$('mThink').hidden=false;$('mBody').hidden=true;$('mTit').textContent='Leyendo el vale…';m.classList.add('on')}
+function cerrarModal(){$('modal').classList.remove('on');$('mFoto').style.transform='';giro=0;const u=$('mFoto').src||'';if(u.startsWith('blob:')&&!$('mFoto').dataset.keep)URL.revokeObjectURL(u);delete $('mFoto').dataset.keep;actual=null;setTimeout(siguiente,50)}
 function encontrar(vale){return vale?S.rows.find(r=>r.Vale===vale):null}
 function estadoModal(){const v=$('fVale').value.trim(),cp=$('fCP').value.trim().toUpperCase(),ex=actual&&actual.obj!=null?S.rows[actual.obj]:encontrar(v),st=$('mSt');
   const fe=$('fFecha').value;let t,c;
-  if(!fe||!$('fTrab').value.trim()){t='Falta la fecha o el nombre: complétalos antes de guardar.';c='r'}
+  if(!fe||!$('fTrab').value.trim()){t='Falta la fecha o el nombre: complétalos, o pulsa “Completar después”.';c='r'}
+  else if(actual&&!actual.file&&ex){t='Editando el vale: al guardar se actualizan sus datos'+(isRev(ex)?' y deja de estar “por revisar”.':'.');c='u'}
   else if(ex&&isRev(ex)){t=`Este vale estaba pendiente (${ex.Observacion.replace(/^REVISAR:\s*/i,'')}). Al guardar se corrige con los datos de la foto y deja de estar "por revisar".`;c='u'}
   else if(ex){t=`El vale N° ${v} ya estaba registrado (${ex.Trabajador}, ${dmy(ex.Fecha)}). Al guardar se actualiza con lo que ves aquí y se adjunta la foto.`;c='u'}
   else{t=`Vale nuevo: se agrega a la semana ${rangoTxt(lunes(fe))}.`;c='n'}
@@ -602,7 +618,7 @@ function estadoModal(){const v=$('fVale').value.trim(),cp=$('fCP').value.trim().
   st.className='mst '+c;st.textContent=t;$('mOk').disabled=c==='r';}
 async function leerFoto(f,obj){
   actual={file:f,obj,dudas:''};abrirModal(f);
-  let d;if(!SAMPLE){d={dudas:'En esta vista Claude no puede leer la foto automáticamente: escribe los datos que ves en ella y pulsa Guardar.'}}else try{d=await SAMPLE.json(PROMPT,{images:[f],modelTier:'default'})}
+  let d;if(!SAMPLE){d={dudas:'Escribe los datos que ves en la foto y pulsa Guardar vale. Si no tienes tiempo, pulsa “Completar después”: el vale queda en Consumos → Por revisar con su foto.'}}else try{d=await SAMPLE.json(PROMPT,{images:[f],modelTier:'default'})}
   catch(e){const msg={not_granted:'No se permitió usar Claude en esta página.',rate_limited:'Demasiadas fotos seguidas: espera un momento e inténtalo de nuevo.',image_rejected:'La imagen no se pudo leer: usa una foto JPG o PNG más pequeña.',invalid_json:'Claude no pudo leer el vale con claridad.'}[e&&e.code]||'No se pudo leer la foto.';
     if(e&&['not_granted','sampling_disabled','images_unavailable'].includes(e.code))SAMPLE=null
     d={dudas:msg+' Puedes escribir los datos a mano.'}}
@@ -619,29 +635,33 @@ async function leerFoto(f,obj){
   const notas=[];if(Number(d.importe)&&Number(d.importe)!==Number(S.precio))notas.push('importe en el vale: S/ '+Number(d.importe).toFixed(2));
   $('fObs').value=notas.join(' · ');
   actual.dudas=String(d.dudas||'').trim();
-  $('mTit').textContent=ex?'Resolver vale pendiente':(SAMPLE?'Vale leído de la foto':'Escribe los datos del vale');$('mThink').hidden=true;$('mBody').hidden=false;estadoModal();$('fVale').focus();
+  $('mTit').textContent=ex?'Resolver vale pendiente':(SAMPLE?'Vale leído de la foto':'Datos del vale');$('mThink').hidden=true;$('mBody').hidden=false;estadoModal();$('fVale').focus();
 }
 function siguiente(){if(actual||!cola.length)return;const n=cola.shift();leerFoto(n.f,n.obj)}
 function encolar(files,obj){
   for(const f of files)if(/^image\//.test(f.type))cola.push({f,obj});siguiente()}
 async function guardarVale(){
-  const v=$('fVale').value.trim(),fe=$('fFecha').value,cp=$('fCP').value.trim().toUpperCase(),tr=$('fTrab').value.trim().toUpperCase().replace(/\s+/g,' '),dni=$('fDni').value.replace(/\D/g,''),obs=$('fObs').value.trim();
-  if(!fe||!tr)return;
+  const later=!!(actual&&actual.later);
+  const v=$('fVale').value.trim(),fe=$('fFecha').value||(later?ymd(new Date()):''),cp=$('fCP').value.trim().toUpperCase(),tr=$('fTrab').value.trim().toUpperCase().replace(/\s+/g,' ')||(later?'POR COMPLETAR':''),dni=$('fDni').value.replace(/\D/g,'');
+  let obs=$('fObs').value.trim().replace(PEND_TXT,'').replace(/^\s*·\s*/,'').trim();if(later)obs=PEND_TXT+(obs?' · '+obs:'');
+  if(!fe||!tr){if(actual)actual.later=false;return}
+  if(S.demo&&actual.obj==null){S.rows=[];S.demo=false}
   const ex0=actual.obj!=null?S.rows[actual.obj]:encontrar(v);if(cerrado(fe)||(ex0&&cerrado(ex0.Fecha))){toast('Ese mes está cerrado: reábrelo en Contabilidad para registrar o cambiar vales.');return}
   $('mOk').disabled=true;$('mOk').textContent='Guardando…';
   let fotoId='';
-  if(ASSETS){try{const a=await ASSETS.upload(actual.file);fotoId=a.id}catch(e){toast('El vale se guarda, pero la foto no se pudo subir (solo editores y colaboradores pueden subir fotos).')}}
+  if(actual.file){if(ASSETS){try{const a=await ASSETS.upload(actual.file);fotoId=a.id}catch(e){toast('El vale se guarda, pero la foto no se pudo subir (solo editores y colaboradores pueden subir fotos).')}}
+    else{try{const b=await achicar(actual.file);fotoId='loc:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await FDB.put(fotoId,b)}catch(e){fotoId='';toast('El vale se guarda, pero la foto no se pudo guardar en este equipo.')}}}
   let r=actual.obj!=null?S.rows[actual.obj]:encontrar(v);const antes=r?lunes(r.Fecha):null;
   if(!r){r={Fecha:fe,Trabajador:tr,DNI:'',CP:cp,Vale:v,Area:'',Cantidad:1,Observacion:''};S.rows.push(r)}
   Object.assign(r,{Fecha:fe,Trabajador:tr,CP:cp,Vale:v,Observacion:obs});if(dni)r.DNI=dni;if(fotoId)r.Foto=fotoId;
   if(dni&&cp&&S.dni[cp]!==dni){S.dni[cp]=dni;guardarDni()}
   S.semana=lunes(fe);semanaElegida=true;save();render();
-  try{await guardarSemanas([...new Set([antes,lunes(fe)].filter(Boolean))]);toast('Vale N° '+(v||'s/n')+' guardado'+(fotoId?' con su foto':''))}catch(e){}
+  try{await guardarSemanas([...new Set([antes,lunes(fe)].filter(Boolean))]);toast(later?'Foto guardada: completa los datos en Consumos → Por revisar.':'Vale N° '+(v||'s/n')+' guardado'+(fotoId?' con su foto':''))}catch(e){}
   $('mOk').textContent='Guardar vale';$('mOk').disabled=false;cerrarModal();
 }
 ['fVale','fFecha','fCP','fTrab'].forEach(id=>$(id).addEventListener('input',estadoModal));
 $('fCP').addEventListener('change',()=>{const c=$('fCP').value.trim().toUpperCase();$('fCP').value=c;if(!$('fDni').value){$('fDni').value=S.dni[c]||(MASTER[c]&&MASTER[c][3])||''}});
-$('mOk').onclick=guardarVale;$('mCancel').onclick=cerrarModal;
+$('mOk').onclick=guardarVale;let giro=0;$('mGirar').onclick=()=>{giro=(giro+90)%360;const im=$('mFoto');im.style.transform=`rotate(${giro}deg)`+(giro%180?' scale(.6)':'')};$('mLater').onclick=()=>{if(!actual)return;actual.later=true;guardarVale()};$('mCancel').onclick=cerrarModal;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if($('lb').classList.contains('on'))$('lb').classList.remove('on');else if($('modal').classList.contains('on'))cerrarModal()}});
 $('bFoto').onclick=()=>{$('fotoIn').dataset.obj='';$('fotoIn').click()};
 $('fotoIn').onchange=e=>{const o=e.target.dataset.obj;encolar([...e.target.files],o===''||o==null?null:+o);e.target.value=''};
@@ -809,7 +829,8 @@ $('bFacW').onclick=()=>{$('fPer').value='sem';genFactura(perFact()).catch(e=>toa
 
 /* ---------- respaldo ---------- */
 const RK=['rows','dni','cliente','precio','regimen','incIgv','facturas','cierres','decl','renta','ruc','razon','rucCli'];
-$('bResp').onclick=()=>{const o={app:'querencia-vales',version:1,fecha:new Date().toISOString()};RK.forEach(k=>o[k]=S[k]);
+$('bResp').onclick=async()=>{const o={app:'querencia-vales',version:1,fecha:new Date().toISOString()};RK.forEach(k=>o[k]=S[k]);
+  o.fotos={};for(const r of S.rows)if(r.Foto&&r.Foto.startsWith('loc:')&&!o.fotos[r.Foto]){try{const b=await FDB.get(r.Foto);if(b)o.fotos[r.Foto]=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})}catch(e){}}
   bajar(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}),`RESPALDO LA QUERENCIA ${ymd(new Date())}.json`).then(ok=>ok&&toast('Respaldo descargado: guárdalo o envíalo a otra computadora.'))};
 let impPend=null;
 $('impResp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -819,7 +840,8 @@ $('impResp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   impPend=o;$('lImp').firstChild.textContent=`¿Reemplazar con ${o.rows.length} vales? Pulsa aquí`;setTimeout(()=>{impPend=null;$('lImp').firstChild.textContent='Importar respaldo'},6000);
   toast('Pulsa de nuevo el botón para confirmar: se reemplazan los datos de este equipo.')};
 $('lImp').addEventListener('click',e=>{if(!impPend)return;e.preventDefault();const o=impPend;impPend=null;
-  RK.forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});S.demo=false;semanaElegida=false;S.semana=lunes((S.rows.map(r=>r.Fecha).sort().pop())||ymd(new Date()));
+  RK.forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});S.demo=false;
+  if(o.fotos)for(const[k,d]of Object.entries(o.fotos)){fetch(d).then(x=>x.blob()).then(b=>FDB.put(k,b)).then(()=>{delete URLS[k];fillThumbs()}).catch(()=>{})}semanaElegida=false;S.semana=lunes((S.rows.map(r=>r.Fecha).sort().pop())||ymd(new Date()));
   $('lImp').firstChild.textContent='Importar respaldo';save();render();toast(`Respaldo importado: ${S.rows.length} vales.`)});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(TIT[v]&&v!==vista)ir(v)});
 
@@ -831,7 +853,8 @@ document.addEventListener('click',e=>{
   const st=e.target.closest('#segT button');if(st){fT=st.dataset.f;segOn('segT',fT);render();return}
   const dl=e.target.closest('[data-del]');if(dl){const r=S.rows[+dl.dataset.del];if(r&&cerrado(r.Fecha)){toast('Ese mes está cerrado: reábrelo en Contabilidad para cambiarlo.');return}if(r){S.rows.splice(+dl.dataset.del,1);save();render();toast('Vale '+(r.Vale||'')+' eliminado');guardarSemanas([lunes(r.Fecha)]).catch(()=>{})}return}
   const fb=e.target.closest('[data-ft]');if(fb){$('fotoIn').dataset.obj=fb.dataset.ft;$('fotoIn').click();return}
-  const th=e.target.closest('[data-lb]');if(th){$('lb').querySelector('img').src='/_blob/'+th.dataset.lb;$('lb').classList.add('on');return}
+  const th=e.target.closest('[data-lb]');if(th){fotoURL(decodeURIComponent(th.dataset.lb)).then(u=>{if(!u){toast('No se encontró la foto en este equipo.');return}$('lb').querySelector('img').src=u;$('lb').classList.add('on')});return}
+  const ed=e.target.closest('[data-ed]');if(ed){editarVale(+ed.dataset.ed);return}
   const wr=e.target.closest('.weekrow');if(wr){S.semana=wr.dataset.w;semanaElegida=true;save();ir('panel');return}
 });
 function segOn(id,f){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.f===f))}
