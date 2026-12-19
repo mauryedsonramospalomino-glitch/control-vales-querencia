@@ -215,7 +215,7 @@ table.t tr.rev td{background:#fffaf0}
 <section class="view" id="v-reporte">
   <div class="rep-tools">
     <label>Cliente<input id="cliente" style="width:240px"></label>
-    <label>Precio del menú por vale (S/, incluye IGV)<input id="precio" type="number" step="0.5" min="0" style="width:120px"></label>
+    <label>Valor de venta por vale (S/, sin IGV)<input id="precio" type="number" step="0.5" min="0" style="width:120px"></label>
     <span style="flex:1"></span>
     <button class="btn pri" id="bFacW">Generar factura</button>
     <button class="btn gold" id="bXls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Descargar Excel</button>
@@ -326,7 +326,7 @@ const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','
 const mes3=['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'];
 const DIR='Restaurante - Av. EL BOSQUE  Mz A Lt 40 S.J.L.';
 
-let S={rows:[],dni:{},cliente:'IMPORTACIONES HIRAOKA',precio:11,semana:'',demo:false,regimen:'mype',incIgv:true,igvV:2,facturas:[],cierres:{},decl:{},renta:'rmt',ruc:'',razon:'RESTAURANTE LA QUERENCIA',rucCli:''};
+let S={rows:[],dni:{},cliente:'IMPORTACIONES HIRAOKA',precio:11,semana:'',demo:false,regimen:'general',incIgv:false,igvV:3,facturas:[],cierres:{},decl:{},renta:'rmt',ruc:'',razon:'RESTAURANTE LA QUERENCIA',rucCli:''};
 let DB=null,DL=null,PUB=false,semanaElegida=false,SAMPLE=null,ASSETS=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -342,7 +342,7 @@ let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on'
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(PUB?{semana:S.semana}:S))}catch(e){}}
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){if(d.semana){S.semana=d.semana;semanaElegida=true}if(!PUB){S={...S,...d};if(d.igvV!==2){S.incIgv=true;S.igvV=2}}}}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){if(d.semana){S.semana=d.semana;semanaElegida=true}if(!PUB){S={...S,...d};if(d.igvV!==3){S.incIgv=false;S.regimen='general';S.igvV=3}}}}catch(e){}
   if(!S.semana){const f=S.rows.map(r=>r.Fecha).sort().pop();S.semana=lunes(f||ymd(new Date()))}
 }
 /* datos compartidos (página publicada) */
@@ -483,7 +483,7 @@ function panel(rows,g,tot,conDni,rev){
   $('alerts').innerHTML=`
    <div class="card al"><div class="ic ${rev?'w':'g'}">${rev?'!':'✓'}</div><div><b>${rev?rev+' vales por revisar':'Sin vales por revisar'}</b><span>${rev?'Datos poco legibles en la foto del vale.':'Todos los vales se leyeron bien.'}</span><br>${rev?'<a data-go="consumos" data-f="rev">Ver vales →</a>':''}</div></div>
    <div class="card al"><div class="ic ${sin?'r':'g'}">${sin?sin:'✓'}</div><div><b>${sin?'DNI pendientes':'DNI completos'}</b><span>${sin?'Complétalos una vez y quedan guardados para siempre.':'El reporte sale completo.'}</span><br>${sin?'<a data-go="trab" data-f="miss">Completar DNI →</a>':''}</div></div>
-   <div class="card al"><div class="ic g">✓</div><div><b>Reporte listo</b><span>${g.length} trabajadores · ${tot} vales · ${soles(tot*S.precio)}</span><br><a data-go="reporte">Ver reporte →</a></div></div>`;
+   <div class="card al"><div class="ic g">✓</div><div><b>Reporte listo</b><span>${g.length} trabajadores · ${tot} vales · ${soles(partes(tot*S.precio,+String(S.semana||ymd(new Date())).slice(0,4)).total)}</span><br><a data-go="reporte">Ver reporte →</a></div></div>`;
 }
 function reporte(g,rows){
   $('cliente').value=S.cliente;$('precio').value=S.precio;
@@ -498,8 +498,8 @@ function reporte(g,rows){
 let fC='all';
 function consumos(rows){const q=keyQ($('qC').value);
   const l=rows.filter(r=>(fC==='all'||isRev(r))&&(!q||keyQ(r.Trabajador+r.CP+r.Vale).includes(q))).sort((a,b)=>a.Fecha.localeCompare(b.Fecha)||a.Trabajador.localeCompare(b.Trabajador));
-  $('tC').innerHTML=`<thead><tr><th>Fecha</th><th>N° vale</th><th>CP</th><th>Trabajador</th><th>DNI</th><th class="r">Cant.</th><th class="r">Importe</th><th>Observación</th><th class="solofoto">Foto</th><th></th></tr></thead><tbody>`+
-  (l.length?l.map(r=>{const i=S.rows.indexOf(r),d=dniFila(r);return `<tr class="${isRev(r)?'rev':''}"><td class="num">${dmy(r.Fecha)}</td><td class="mono">${esc(r.Vale)}</td><td class="mono">${esc(r.CP)}</td><td>${esc(r.Trabajador)}</td><td class="mono">${d?esc(d):'<span class="pill w">Falta</span>'}</td><td class="r num">${r.Cantidad}</td><td class="r num">${soles(r.Cantidad*S.precio)}</td><td>${isRev(r)?'<span class="pill w">Revisar</span> ':''}${esc(r.Observacion.replace(/^REVISAR:\s*/i,''))}</td><td class="solofoto">${r.Foto?`<img class="thumb" data-fid="${esc(r.Foto)}" data-lb="${encodeURIComponent(r.Foto)}" alt="Foto del vale ${esc(r.Vale)}">`:`<button class="fbtn" data-ft="${i}">${isRev(r)?'Resolver con foto':'+ Foto'}</button>`}</td><td style="white-space:nowrap"><button class="fbtn" data-ed="${i}" title="Editar los datos del vale">Editar</button> <button class="x" data-del="${i}" title="Eliminar vale">✕</button></td></tr>`}).join(''):'<tr><td colspan="10" class="empty">No hay vales que coincidan.</td></tr>')+'</tbody>';fillThumbs();
+  $('tC').innerHTML=`<thead><tr><th>Fecha</th><th>N° vale</th><th>CP</th><th>Trabajador</th><th>DNI</th><th class="r">Cant.</th><th class="r">Importe (con IGV)</th><th>Observación</th><th class="solofoto">Foto</th><th></th></tr></thead><tbody>`+
+  (l.length?l.map(r=>{const i=S.rows.indexOf(r),d=dniFila(r);return `<tr class="${isRev(r)?'rev':''}"><td class="num">${dmy(r.Fecha)}</td><td class="mono">${esc(r.Vale)}</td><td class="mono">${esc(r.CP)}</td><td>${esc(r.Trabajador)}</td><td class="mono">${d?esc(d):'<span class="pill w">Falta</span>'}</td><td class="r num">${r.Cantidad}</td><td class="r num">${soles(r.Cantidad*pu(r.Fecha))}</td><td>${isRev(r)?'<span class="pill w">Revisar</span> ':''}${esc(r.Observacion.replace(/^REVISAR:\s*/i,''))}</td><td class="solofoto">${r.Foto?`<img class="thumb" data-fid="${esc(r.Foto)}" data-lb="${encodeURIComponent(r.Foto)}" alt="Foto del vale ${esc(r.Vale)}">`:`<button class="fbtn" data-ft="${i}">${isRev(r)?'Resolver con foto':'+ Foto'}</button>`}</td><td style="white-space:nowrap"><button class="fbtn" data-ed="${i}" title="Editar los datos del vale">Editar</button> <button class="x" data-del="${i}" title="Eliminar vale">✕</button></td></tr>`}).join(''):'<tr><td colspan="10" class="empty">No hay vales que coincidan.</td></tr>')+'</tbody>';fillThumbs();
 }
 function todosTrab(){const m=new Map();
   for(const cp of Object.keys(MASTER))m.set(cp,{cp,full:'',v:0,vs:0});
@@ -515,9 +515,9 @@ function trab(all){const q=keyQ($('qT').value);
 function hist(){const m=new Map();
   for(const r of S.rows){const k=lunes(r.Fecha);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}
   const ks=[...m.keys()].sort().reverse();
-  $('tH').innerHTML=`<thead><tr><th>Semana</th><th class="r">Vales</th><th class="r">Trabajadores</th><th class="r">Importe</th><th>DNI</th><th>Por revisar</th></tr></thead><tbody>`+
+  $('tH').innerHTML=`<thead><tr><th>Semana</th><th class="r">Vales</th><th class="r">Trabajadores</th><th class="r">Importe (con IGV)</th><th>DNI</th><th>Por revisar</th></tr></thead><tbody>`+
   (ks.length?ks.map(k=>{const rs=m.get(k),g=agrupar(rs),t=g.reduce((s,o)=>s+o.n,0),sd=g.filter(o=>!o.dni).length,rv=rs.filter(isRev).length;
-   return `<tr class="weekrow ${k===S.semana?'cur':''}" data-w="${k}"><td><b>${rangoTxt(k)}</b></td><td class="r num">${t}</td><td class="r num">${g.length}</td><td class="r num">${soles(t*S.precio)}</td><td>${sd?`<span class="pill w">${sd} pendientes</span>`:'<span class="pill ok">Completos</span>'}</td><td>${rv?`<span class="pill w">${rv}</span>`:'—'}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Aún no hay semanas cargadas.</td></tr>')+'</tbody>';
+   return `<tr class="weekrow ${k===S.semana?'cur':''}" data-w="${k}"><td><b>${rangoTxt(k)}</b></td><td class="r num">${t}</td><td class="r num">${g.length}</td><td class="r num">${soles(partes(t*S.precio,+k.slice(0,4)).total)}</td><td>${sd?`<span class="pill w">${sd} pendientes</span>`:'<span class="pill ok">Completos</span>'}</td><td>${rv?`<span class="pill w">${rv}</span>`:'—'}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Aún no hay semanas cargadas.</td></tr>')+'</tbody>';
 }
 
 /* ---------- descargas ---------- */
@@ -672,6 +672,8 @@ const TASAS={2025:[8,2],2026:[8,2.5]};
 function tasa(anio){if((S.regimen||'mype')==='general')return{t:.18,txt:'Régimen general: IGV 16% + IPM 2% = 18%'};
   const p=anio>=2027?[12,3]:(TASAS[anio]||[8,2]);return{t:(p[0]+p[1])/100,txt:`MYPE restaurante ${anio}: IGV ${p[0]}% + IPM ${String(p[1]).replace('.',',')}% = ${String(p[0]+p[1]).replace('.',',')}%`}}
 const r2=n=>Math.round(n*100)/100;
+const IGVL=()=>(S.regimen||'mype')==='general'?'IGV 18%':'IGV+IPM';
+const pu=f=>partes(S.precio,+String(f||ymd(new Date())).slice(0,4)).total;
 function partes(monto,anio,inc=S.incIgv!==false){const t=tasa(anio).t;
   if(inc){const base=r2(monto/(1+t));return{base,igv:r2(monto-base),total:r2(monto)}}
   const igv=r2(monto*t);return{base:r2(monto),igv,total:r2(monto+igv)}}
@@ -696,10 +698,10 @@ function contab(){
   const fm=facts.filter(f=>f.periodo===cMes),fact=r2(fm.reduce((s,f)=>s+f.total,0));
   const pc=r2(facts.reduce((s,f)=>s+Math.max(0,saldo(f)),0)),ven=r2(facts.filter(f=>saldo(f)>0&&atraso(f)).reduce((s,f)=>s+saldo(f),0));
   $('cKpis').innerHTML=`<div class="card kpi"><div class="l"><i style="background:var(--brown)"></i>Total del mes</div><div class="v num">${soles(L.total)}</div><div class="d">${L.vales} vales · ${soles(S.precio)} c/u ${S.incIgv===false?'+ IGV':'(inc. IGV)'}</div></div>
-  <div class="card kpi"><div class="l"><i style="background:var(--gold)"></i>Valor de venta</div><div class="v num">${soles(L.base)}</div><div class="d">IGV + IPM: <b>${soles(L.igv)}</b></div></div>
+  <div class="card kpi"><div class="l"><i style="background:var(--gold)"></i>Valor de venta</div><div class="v num">${soles(L.base)}</div><div class="d">${IGVL()}: <b>${soles(L.igv)}</b></div></div>
   <div class="card kpi"><div class="l"><i style="background:#8a7a66"></i>Facturado del mes</div><div class="v num">${soles(fact)}</div><div class="d">${!fm.length?'Aún sin factura':Math.abs(fact-L.total)<0.01?'<span class="up">Cuadra con la liquidación</span>':`<span class="dn">Diferencia ${soles(r2(L.total-fact))}</span>`}</div></div>
   <div class="card kpi"><div class="l"><i style="background:var(--bad)"></i>Por cobrar (todas)</div><div class="v num">${soles(pc)}</div><div class="d">${ven?`<span class="dn">${soles(ven)} vencido</span>`:'Nada vencido'}</div></div>`;
-  $('tLiq').innerHTML=`<thead><tr><th>Semana</th><th class="r">Vales</th><th class="r">Valor venta</th><th class="r">IGV+IPM</th><th class="r">Total</th></tr></thead><tbody>`+
+  $('tLiq').innerHTML=`<thead><tr><th>Semana</th><th class="r">Vales</th><th class="r">Valor venta</th><th class="r">${IGVL()}</th><th class="r">Total</th></tr></thead><tbody>`+
   (L.sem.length?L.sem.map(([k,n])=>{const p=partes(n*S.precio,L.anio);return `<tr><td>${rangoTxt(k)}</td><td class="r num">${n}</td><td class="r num">${soles(p.base)}</td><td class="r num">${soles(p.igv)}</td><td class="r num">${soles(p.total)}</td></tr>`}).join('')+
    `<tr><td><b>Total ${esc(mesTxt(cMes))}</b></td><td class="r num"><b>${L.vales}</b></td><td class="r num"><b>${soles(L.base)}</b></td><td class="r num"><b>${soles(L.igv)}</b></td><td class="r num"><b>${soles(L.total)}</b></td></tr>`
    :'<tr><td colspan="5" class="empty">No hay vales en este mes.</td></tr>')+'</tbody>';
@@ -707,7 +709,7 @@ function contab(){
   datosFact();decl();
   if(!$('fEmi').value)$('fEmi').value=ymd(new Date());
   const l=facts.filter(f=>fF==='all'||saldo(f)>0).sort((a,b)=>b.fecha.localeCompare(a.fecha));
-  $('tF').innerHTML=`<thead><tr><th>Factura</th><th>Periodo</th><th>Emisión</th><th>Vence</th><th class="r">Valor venta</th><th class="r">IGV+IPM</th><th class="r">Total</th><th class="r">Cobrado</th><th class="r">Saldo</th><th>Estado</th><th>Cobro</th><th></th></tr></thead><tbody>`+
+  $('tF').innerHTML=`<thead><tr><th>Factura</th><th>Periodo</th><th>Emisión</th><th>Vence</th><th class="r">Valor venta</th><th class="r">${IGVL()}</th><th class="r">Total</th><th class="r">Cobrado</th><th class="r">Saldo</th><th>Estado</th><th>Cobro</th><th></th></tr></thead><tbody>`+
   (l.length?l.map(f=>{const p=partes(f.total,+f.periodo.slice(0,4),true),sd=saldo(f),at=atraso(f);
    const est=sd<=0?'<span class="pill ok">Pagada</span>':at?`<span class="pill" style="background:var(--badbg);color:var(--bad)">Vencida ${at} d</span>`:'<span class="pill w">Por vencer</span>';
    return `<tr><td class="mono">${esc(f.serie)}</td><td>${esc(mesTxt(f.periodo))}</td><td class="num">${dmy(f.fecha)}</td><td class="num">${dmy(vence(f))}</td><td class="r num">${soles(p.base)}</td><td class="r num">${soles(p.igv)}</td><td class="r num">${soles(f.total)}</td><td class="r num">${soles(r2(f.total-sd))}</td><td class="r num"><b>${soles(sd)}</b></td><td>${est}</td><td>${sd>0?`<span style="display:flex;gap:6px;align-items:center"><input class="dni pg" type="number" step="0.01" min="0" value="${sd.toFixed(2)}" aria-label="Monto cobrado"><button class="fbtn" data-pay="${esc(f.id)}">Registrar cobro</button></span>`:'—'}</td><td><button class="x" data-delf="${esc(f.id)}" title="Eliminar factura">✕</button></td></tr>`}).join('')
@@ -718,9 +720,9 @@ function borrarFact(id){if(DB)DB.doc('facturas/'+id).delete().catch(()=>toast('N
 function exportLiq(){if(typeof XLSX==='undefined'){toast('No se pudo cargar el generador de Excel.');return}
   const L=liqMes(cMes),T=tasa(L.anio),facts=(S.facturas||[]).filter(f=>f.periodo===cMes);
   const a1=[['RESTAURANTE LA QUERENCIA'],['LIQUIDACIÓN DE VALES DE CONSUMO · '+mesTxt(cMes).toUpperCase()],['Cliente',S.cliente],['Precio por vale',S.precio,S.incIgv===false?'más IGV':'incluye IGV'],['Tasa',T.txt],['Estado del mes',S.cierres[cMes]?'Cerrado':'Abierto'],[],
-    ['Semana','Vales','Valor venta','IGV+IPM','Total'],...L.sem.map(([k,n])=>{const p=partes(n*S.precio,L.anio);return[rangoTxt(k),n,p.base,p.igv,p.total]}),['TOTAL',L.vales,L.base,L.igv,L.total]];
+    ['Semana','Vales','Valor venta',IGVL(),'Total'],...L.sem.map(([k,n])=>{const p=partes(n*S.precio,L.anio);return[rangoTxt(k),n,p.base,p.igv,p.total]}),['TOTAL',L.vales,L.base,L.igv,L.total]];
   const a2=[['Fecha','Vale N°','CP','Trabajador','DNI','Cantidad','Importe'],...[...L.rows].sort((a,b)=>a.Fecha.localeCompare(b.Fecha)).map(r=>[dmy(r.Fecha),r.Vale,r.CP,r.Trabajador,dniFila(r),Number(r.Cantidad)||0,r2((Number(r.Cantidad)||0)*S.precio)])];
-  const a3=[['Emisión','Factura','Cliente','Periodo','Valor venta','IGV+IPM','Total','Cobrado','Saldo','Vence'],...facts.map(f=>{const p=partes(f.total,+f.periodo.slice(0,4),true),sd=saldo(f);return[dmy(f.fecha),f.serie,f.cliente,mesTxt(f.periodo),p.base,p.igv,f.total,r2(f.total-sd),sd,dmy(vence(f))]})];
+  const a3=[['Emisión','Factura','Cliente','Periodo','Valor venta',IGVL(),'Total','Cobrado','Saldo','Vence'],...facts.map(f=>{const p=partes(f.total,+f.periodo.slice(0,4),true),sd=saldo(f);return[dmy(f.fecha),f.serie,f.cliente,mesTxt(f.periodo),p.base,p.igv,f.total,r2(f.total-sd),sd,dmy(vence(f))]})];
   const wb=XLSX.utils.book_new();
   [['Liquidación',a1,[24,10,14,12,12]],['Detalle vales',a2,[11,9,9,34,11,9,10]],['Facturas',a3,[11,13,24,14,12,10,12,12,12,11]],['Declaración',declSheet(),[14,12,12,13,12,13,12,12,12,12,12,18,14]]].forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
   const nom=`LA QUERENCIA - LIQUIDACION ${mesTxt(cMes).toUpperCase()}.xlsx`;
@@ -807,11 +809,11 @@ function declRows(){
 const EST={pend:'Por declarar',decl:'Declarado',pag:'Declarado y pagado'};
 function decl(){const rs=declRows().reverse(),rn=RENTA[S.renta||'rmt'];
   const inp=(m,k,v)=>`<input class="dni" style="width:104px" type="number" step="0.01" min="0" data-dm="${m}" data-k="${k}" value="${v?Number(v):''}" placeholder="0.00" aria-label="${k==='otras'?'Otras ventas':'Compras gravadas'}">`;
-  $('tD').innerHTML=`<thead><tr><th>Periodo</th><th class="r">Ventas vales</th><th class="r">Otras ventas</th><th class="r">Base imponible</th><th class="r">IGV+IPM ventas</th><th class="r">Compras gravadas</th><th class="r">Crédito fiscal</th><th class="r">IGV a pagar</th><th class="r">Saldo a favor</th><th class="r">Renta ${rn[1]}</th><th class="r">Total a pagar</th><th>Estado</th><th>N° orden</th></tr></thead><tbody>`+
+  $('tD').innerHTML=`<thead><tr><th>Periodo</th><th class="r">Ventas vales</th><th class="r">Otras ventas</th><th class="r">Base imponible</th><th class="r">${IGVL()} ventas</th><th class="r">Compras gravadas</th><th class="r">Crédito fiscal</th><th class="r">IGV a pagar</th><th class="r">Saldo a favor</th><th class="r">Renta ${rn[1]}</th><th class="r">Total a pagar</th><th>Estado</th><th>N° orden</th></tr></thead><tbody>`+
   (rs.length?rs.map(x=>{const st=x.d.estado||'pend';
    return `<tr class="${x.m===cMes?'cur':''}"><td><b>${esc(mesTxt(x.m))}</b></td><td class="r num">${soles(x.L.base)}</td><td>${inp(x.m,'otras',x.d.otras)}</td><td class="r num">${soles(x.base)}</td><td class="r num">${soles(x.igvV)}</td><td>${inp(x.m,'compras',x.d.compras)}</td><td class="r num">${soles(x.cred)}</td><td class="r num">${soles(x.igvp)}</td><td class="r num">${x.favor?soles(x.favor):'—'}</td><td class="r num">${soles(x.renta)}</td><td class="r num"><b>${soles(x.total)}</b></td><td><select class="est ${st}" data-dm="${x.m}" data-k="estado">${Object.entries(EST).map(([k,v])=>`<option value="${k}"${k===st?' selected':''}>${v}</option>`).join('')}</select></td><td><input class="dni" data-dm="${x.m}" data-k="orden" value="${esc(x.d.orden||'')}" placeholder="N° orden" aria-label="Número de orden"></td></tr>`}).join('')
    :'<tr><td colspan="13" class="empty">Aún no hay meses con ventas.</td></tr>')+'</tbody>'}
-function declSheet(){const rn=RENTA[S.renta||'rmt'];return[['Periodo','Ventas vales (base)','Otras ventas','Base imponible','IGV+IPM ventas','Compras gravadas','Crédito fiscal','IGV a pagar','Saldo a favor','Renta '+rn[1],'Total a pagar','Estado','N° orden'],
+function declSheet(){const rn=RENTA[S.renta||'rmt'];return[['Periodo','Ventas vales (base)','Otras ventas','Base imponible',IGVL()+' ventas','Compras gravadas','Crédito fiscal','IGV a pagar','Saldo a favor','Renta '+rn[1],'Total a pagar','Estado','N° orden'],
   ...declRows().map(x=>[mesTxt(x.m),x.L.base,Number(x.d.otras)||0,x.base,x.igvV,Number(x.d.compras)||0,x.cred,x.igvp,x.favor,x.renta,x.total,EST[x.d.estado||'pend'],x.d.orden||''])]}
 function datosFact(){[['dRuc','ruc'],['dRazon','razon'],['dRucCli','rucCli'],['dRenta','renta']].forEach(([id,k])=>{if(document.activeElement!==$(id))$(id).value=S[k]||(k==='renta'?'rmt':'')})}
 [['dRuc','ruc'],['dRazon','razon'],['dRucCli','rucCli'],['dRenta','renta']].forEach(([id,k])=>$(id).addEventListener('change',e=>{let v=e.target.value.trim();
